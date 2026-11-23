@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+﻿import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards, ForbiddenException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { TripsService } from './trips.service';
 import { EstimateTripDto } from './dto/estimate-trip.dto';
@@ -42,12 +42,14 @@ export class TripsController {
 
   @Patch(':id/start')
   start(@Req() req: any, @Param('id') id: string) {
-    return this.tripsService.start(id, req.user.userId);
+    // so o motorista inicia a viagem (PATCH /driver/trips/:id/start)
+    throw new ForbiddenException('So o motorista pode iniciar a viagem.');
   }
 
   @Patch(':id/complete')
   complete(@Req() req: any, @Param('id') id: string, @Body('actualDistanceKm') actualDistanceKm?: number) {
-    return this.tripsService.complete(id, req.user.userId, actualDistanceKm);
+    // so o motorista conclui a viagem (PATCH /driver/trips/:id/complete)
+    throw new ForbiddenException('So o motorista pode concluir a viagem.');
   }
 
   @Patch(':id/cancel')

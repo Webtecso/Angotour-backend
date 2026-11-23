@@ -1,4 +1,5 @@
 import { ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import { getParam } from '../../common/platform-params';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { DriverWalletEntry } from './entities/driver-wallet-entry.entity';
@@ -24,7 +25,17 @@ export class DriverWalletService {
     const sum = (kind: string, status: string) =>
       Number(rows.find((r) => r.kind === kind && r.status === status)?.total ?? 0);
 
-    const balanceKz = sum('topup', 'confirmed') + sum('zone_incentive', 'settled') - sum('commission', 'settled');
+    let subscriptionsKz = 0;
+    try {
+      const subs = await this.entries.query(
+        `SELECT COALESCE(SUM("feeKz"),0) AS total FROM driver_subscriptions WHERE "driverId" = $1`,
+        [driverId],
+      );
+      subscriptionsKz = Number(subs[0]?.total ?? 0);
+    } catch {
+      // tabela ainda nao criada: sem mensalidades
+    }
+    const balanceKz = sum('topup', 'confirmed') + sum('zone_incentive', 'settled') - sum('commission', 'settled') - subscriptionsKz;
     const reservedKz = sum('commission', 'reserved');
     return { balanceKz, reservedKz, availableKz: balanceKz - reservedKz };
   }
@@ -32,14 +43,14 @@ export class DriverWalletService {
   /** Pode receber corridas: disponivel >= minimo operacional e >= comissao da corrida. */
   async canOperate(driverId: string, requiredKz = 0): Promise<boolean> {
     const { availableKz } = await this.balances(driverId);
-    return availableKz >= Math.max(MIN_OPERATING_BALANCE_KZ, requiredKz);
+    return availableKz >= Math.max(getParam('minOperatingBalanceKz'), requiredKz);
   }
 
   async assertCanGoOnline(driverId: string): Promise<void> {
     const { availableKz } = await this.balances(driverId);
-    if (availableKz < MIN_OPERATING_BALANCE_KZ) {
+    if (availableKz < getParam('minOperatingBalanceKz')) {
       throw new HttpException(
-        `Carteira insuficiente. Saldo disponivel: ${availableKz} Kz; minimo necessario: ${MIN_OPERATING_BALANCE_KZ} Kz. Carrega a carteira para receber corridas.`,
+        `Carteira insuficiente. Saldo disponivel: ${availableKz} Kz; minimo necessario: ${getParam('minOperatingBalanceKz')} Kz. Carrega a carteira para receber corridas.`,
         HttpStatus.PAYMENT_REQUIRED,
       );
     }
@@ -136,15 +147,15 @@ export class DriverWalletService {
 
     return {
       ...balances,
-      minimumOperatingBalanceKz: MIN_OPERATING_BALANCE_KZ,
+      minimumOperatingBalanceKz: getParam('minOperatingBalanceKz'),
       todayGrossKz,
       todayTrips,
       commissionsTodayKz,
       todayDistanceKm,
       zoneIncentivesTodayKz,
       todayNetKz: todayGrossKz - commissionsTodayKz + zoneIncentivesTodayKz,
-      estimatedFuelCostKz: Math.round(todayDistanceKm * FUEL_COST_PER_KM_KZ),
-      todayNetAfterFuelKz: todayGrossKz - commissionsTodayKz + zoneIncentivesTodayKz - Math.round(todayDistanceKm * FUEL_COST_PER_KM_KZ),
+      estimatedFuelCostKz: Math.round(todayDistanceKm * getParam('fuelCostPerKmKz')),
+      todayNetAfterFuelKz: todayGrossKz - commissionsTodayKz + zoneIncentivesTodayKz - Math.round(todayDistanceKm * getParam('fuelCostPerKmKz')),
       entries: list.map((e) => ({
         id: e.id,
         kind: e.kind,

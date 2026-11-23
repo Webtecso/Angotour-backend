@@ -1,5 +1,6 @@
 ﻿import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { getParam } from '../../common/platform-params';
 import { DriverWalletService } from '../driver-wallet/driver-wallet.service';
 import { REQUIRED_DRIVER_DOCUMENTS } from '../driver-documents/entities/driver-document.entity';
 
@@ -569,7 +570,7 @@ export class AdminOpsService {
     let belowMinBalance = 0;
     for (const d of onlineDrivers) {
       const b = await this.wallet.balances(d.id);
-      if (b.availableKz < 2000) belowMinBalance++;
+      if (b.availableKz < getParam('minOperatingBalanceKz')) belowMinBalance++;
     }
     return {
       pendingDocs: Number(pendingDocs ?? 0),
@@ -656,7 +657,7 @@ export class AdminOpsService {
     const belowMinDrivers: any[] = [];
     for (const d of onlineDrivers) {
       const b = await this.wallet.balances(d.id);
-      if (b.availableKz < 2000) {
+      if (b.availableKz < getParam('minOperatingBalanceKz')) {
         belowMinDrivers.push({ id: d.id, fullName: d.fullName, phone: d.phone, availableKz: b.availableKz });
       }
     }

@@ -1,4 +1,4 @@
-﻿import { ExtrasModule } from './modules/extras/extras.module';
+import { ExtrasModule } from './modules/extras/extras.module';
 import { ProfileModule } from './modules/profile/profile.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { SupportModule } from './modules/support/support.module';
@@ -15,6 +15,9 @@ import { VehiclesModule } from './modules/vehicles/vehicles.module';
 import { DriverAuthModule } from './modules/driver-auth/driver-auth.module';
 import { AdminAuthModule } from './modules/admin-auth/admin-auth.module';
 import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
+import { PlatformParamsModule } from './modules/platform-params/platform-params.module';
+import { DestinationsModule } from './modules/destinations/destinations.module';
+import { AdminTourismModule } from './modules/admin-tourism/admin-tourism.module';
 import { DriverProfileModule } from './modules/driver-profile/driver-profile.module';
 import { IdentityDocumentsModule } from './modules/identity-documents/identity-documents.module';
 import { ChatModule } from './modules/chat/chat.module';
@@ -30,6 +33,7 @@ import { DriverWalletModule } from './modules/driver-wallet/driver-wallet.module
 import { DriverVehicleModule } from './modules/driver-vehicle/driver-vehicle.module';
 import { DriverDocumentsModule } from './modules/driver-documents/driver-documents.module';
 import { MonthlyModule } from './modules/monthly/monthly.module';
+import { DriverSubscriptionModule } from './modules/driver-subscription/driver-subscription.module';
 
 @Module({
   imports: [
@@ -48,6 +52,9 @@ import { MonthlyModule } from './modules/monthly/monthly.module';
     DriverAuthModule,
     AdminAuthModule,
     AdminOpsModule,
+    PlatformParamsModule,
+    DestinationsModule,
+    AdminTourismModule,
     DriverProfileModule,
     IdentityDocumentsModule,
     ChatModule,
@@ -63,6 +70,7 @@ import { MonthlyModule } from './modules/monthly/monthly.module';
     DriverVehicleModule,
     DriverDocumentsModule,
     MonthlyModule,
+    DriverSubscriptionModule,
   ],
 })
 export class AppModule {}

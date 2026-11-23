@@ -1,4 +1,5 @@
-﻿import { getCommissionRate } from './platform-config';
+import { getParam } from './platform-params';
+import { getCommissionRate } from './platform-config';
 
 export const COMMISSION_PLANS = ['economy', 'pro', 'subscription'] as const;
 export type CommissionPlan = (typeof COMMISSION_PLANS)[number];
@@ -8,7 +9,7 @@ export const PRO_RATE = 0.08;
 
 export function commissionRateFor(plan?: string | null): number {
   if (plan === 'subscription') return 0; // mensalidade ainda nao cobrada: so isenta a comissao por corrida
-  if (plan === 'pro') return Math.min(PRO_RATE, getCommissionRate());
+  if (plan === 'pro') return Math.min(getParam('proRatePercent') / 100, getCommissionRate());
   return getCommissionRate();
 }
 

@@ -1,4 +1,4 @@
-﻿import { Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { DataSource } from 'typeorm';
 import { AdminAuditService } from '../admin-auth/admin-audit.service';
@@ -21,6 +21,10 @@ export class CommissionPlansController {
 
   @Patch('drivers/:id')
   async setPlan(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetCommissionPlanDto) {
+    // O plano subscription so existe com periodo: o motorista paga, ou o admin concede dias.
+    if (dto.plan === 'subscription') {
+      throw new BadRequestException('O plano subscription so se ativa por mensalidade paga ou por concessao de dias (POST admin/subscriptions/drivers/:id/grant).');
+    }
     const rows = await this.db.query(
       `UPDATE drivers SET "commissionPlan" = $1 WHERE id = $2 RETURNING id, "fullName", "commissionPlan"`,
       [dto.plan, id],

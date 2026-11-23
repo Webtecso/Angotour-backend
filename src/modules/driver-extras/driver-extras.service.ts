@@ -1,9 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { getParam } from '../../common/platform-params';
 import { DataSource } from 'typeorm';
 
-const DAILY_GOAL_KZ = 20000; // provisorio: passa para as definicoes do painel
-const MIN_TOURISM_RATING = 4.7;
-const MIN_TOURISM_LANGUAGES = 2;
 const LANGUAGES = ['Portugues', 'Ingles', 'Frances', 'Espanhol', 'Umbundu', 'Kimbundu', 'Kikongo'];
 
 const LOST_LABEL: Record<string, string> = {
@@ -120,7 +118,7 @@ export class DriverExtrasService implements OnModuleInit {
     );
     const achieved = Math.max(0, (g[0]?.gross ?? 0) - (c[0]?.total ?? 0));
     return {
-      dailyGoal: { achievedKz: achieved, targetKz: DAILY_GOAL_KZ },
+      dailyGoal: { achievedKz: achieved, targetKz: getParam('dailyGoalKz') },
       challenges: [
         { id: 'daily-5', title: 'Dia ativo', description: 'Completa 5 corridas hoje.', rewardKz: 0, progressCount: Math.min(g[0]?.n ?? 0, 5), targetCount: 5, expiresInDays: 0 },
         { id: 'week-15', title: 'Desafio da semana', description: 'Completa 15 corridas esta semana.', rewardKz: 0, progressCount: Math.min(w[0]?.n ?? 0, 15), targetCount: 15, expiresInDays: Math.max(0, (w[0]?.left ?? 1) - 1) },
@@ -191,8 +189,8 @@ export class DriverExtrasService implements OnModuleInit {
     const languages = String(r[0].languages || '').split(',').filter(Boolean);
     const currentRating = Number(d[0]?.rating ?? 0);
     const hasTrainingCompleted = !!r[0].trainingCompleted;
-    const eligible = hasTrainingCompleted && languages.length >= MIN_TOURISM_LANGUAGES && currentRating >= MIN_TOURISM_RATING;
-    return { hasTrainingCompleted, languages, minimumRating: MIN_TOURISM_RATING, currentRating, isEligible: eligible, isActive: !!r[0].active && eligible, availableLanguages: LANGUAGES };
+    const eligible = hasTrainingCompleted && languages.length >= getParam('minTourismLanguages') && currentRating >= getParam('minTourismRating');
+    return { hasTrainingCompleted, languages, minimumRating: getParam('minTourismRating'), currentRating, isEligible: eligible, isActive: !!r[0].active && eligible, availableLanguages: LANGUAGES };
   }
 
   tourism(driverId: string) { return this.tourismRow(driverId); }

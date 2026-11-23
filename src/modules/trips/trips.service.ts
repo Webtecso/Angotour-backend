@@ -1,4 +1,5 @@
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Injectable, NotFoundException, OnModuleInit } from '@nestjs/common';
+import { getParam } from '../../common/platform-params';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Trip, TripStatus } from './entities/trip.entity';
@@ -26,9 +27,6 @@ export interface CategoryEstimate {
   priceKz: number;
 }
 
-const MAX_MATCH_RADIUS_KM = 30;
-const MAX_BOARDING_ATTEMPTS = 5;
-const BOARDING_LOCK_MS = 10 * 60 * 1000;
 
 const DEMO_DRIVERS = [
   { fullName: 'João Manuel', phone: '+244923000111', rating: 4.9, lat: -8.9155, lng: 13.1802 },
@@ -122,7 +120,7 @@ export class TripsService implements OnModuleInit {
   async findOwnedOrFail(id: string, userId: string): Promise<Trip> {
     const trip = await this.findByIdOrFail(id);
     if (trip.passenger?.id !== userId) throw new ForbiddenException('Esta viagem nao te pertence.');
-    trip.paymentConfirmed = await this.paymentConfirmedFor(trip);
+    (trip as any).paymentConfirmed = await this.paymentConfirmedFor(trip);
     return trip;
   }
 
@@ -132,9 +130,10 @@ export class TripsService implements OnModuleInit {
    * ficar negativo, a viagem fica concluida mas NAO fica confirmada como
    * paga por carteira (paymentConfirmed=false).
    */
-  private async paymentConfirmedFor(trip: Trip): Promise<boolean> {
+  private async paymentConfirmedFor(trip: Trip): Promise<boolean | undefined> {
     if (trip.status !== TripStatus.COMPLETED) return false;
-    if (trip.paymentMethodType !== 'wallet') return true;
+    // Sem prestador de pagamentos nao ha confirmacao a afirmar para dinheiro nem metodos digitais.
+    if (trip.paymentMethodType !== 'wallet') return undefined;
     if (!trip.passenger?.id) return true;
     const { balanceKz } = await this.passengerWallet.summary(trip.passenger.id);
     return balanceKz >= 0;
@@ -182,7 +181,7 @@ export class TripsService implements OnModuleInit {
       throw new BadRequestException('Esta viagem ja tem motorista ou ja terminou.');
     }
     // Reserva: so se procura motorista perto da hora marcada (janela de 20 min).
-    const SCHEDULE_ASSIGN_WINDOW_MS = 20 * 60 * 1000;
+    const SCHEDULE_ASSIGN_WINDOW_MS = getParam('scheduleAssignWindowMin') * 60 * 1000;
     if (trip.scheduledFor && new Date(trip.scheduledFor).getTime() - Date.now() > SCHEDULE_ASSIGN_WINDOW_MS) {
       throw new BadRequestException('Esta viagem esta agendada. O motorista e atribuido perto da hora marcada.');
     }
@@ -204,16 +203,16 @@ export class TripsService implements OnModuleInit {
     const penalized = await this.penalizedDriverIds();
     const allCandidates = rows.entities
       .map((driver, i) => ({ driver, distanceKm: Number(rows.raw[i].dist) / 1000 }))
-      .filter((c) => c.distanceKm <= MAX_MATCH_RADIUS_KM && !this.declinedDrivers.get(trip.id)?.has(c.driver.id))
+      .filter((c) => c.distanceKm <= getParam('matchRadiusKm') && !this.declinedDrivers.get(trip.id)?.has(c.driver.id))
       .sort((a, b) => {
         const score = (c: { driver: Driver }) =>
           (penalized.has(c.driver.id) ? -3 : 0) + (c.driver.id === preferDriverId ? 2 : 0) + (preferPhones?.includes(c.driver.phone) ? 1 : 0) + ((preferFemale ?? trip.womenMode) && c.driver.gender === 'female' ? 4 : 0);
         return score(b) - score(a) || a.distanceKm - b.distanceKm;
       });
 
-    const candidates = await this.filterOperational(allCandidates, this.driverCommissionKz(trip.priceKz));
+    const candidates = await this.filterOperational(allCandidates, this.driverCommissionKz(trip.priceKz), trip.categoryId);
 
-    if (candidates.length === 0) throw new NotFoundException('Sem motoristas disponiveis por perto.');
+    if (candidates.length === 0) throw new NotFoundException(trip.categoryId === 'ango_tour' ? 'Sem motoristas Turismo disponiveis por perto.' : 'Sem motoristas disponiveis por perto.');
 
     const chosen = candidates[0].driver;
     trip.driver = chosen;
@@ -240,7 +239,7 @@ export class TripsService implements OnModuleInit {
 
   // Sem saldo para a comissao (ou abaixo do minimo) nao recebe corridas.
   // Motoristas demo (so em desenvolvimento) ficam isentos: nao tem carteira.
-  private async filterOperational<T extends { driver: Driver }>(list: T[], commissionKz: number): Promise<T[]> {
+  private async filterOperational<T extends { driver: Driver }>(list: T[], commissionKz: number, categoryId?: string): Promise<T[]> {
     const demoPhones = DEMO_DRIVERS.map((d) => d.phone);
     const result: T[] = [];
     for (const item of list) {
@@ -251,9 +250,28 @@ export class TripsService implements OnModuleInit {
       if (isDemo) { result.push(item); continue; }
       if (!(await this.driverDocs.areAllApproved(item.driver.id))) continue;
       if (!(await vehicleApproved(this.tripsRepository.manager, item.driver.id))) continue;
+      if (categoryId && !(await this.vehicleMatches(item.driver.id, categoryId))) continue;
       if (await this.driverWallet.canOperate(item.driver.id, commissionKz)) result.push(item);
     }
     return result;
+  }
+
+  /**
+   * O veiculo aprovado do motorista tem de ser da categoria pedida. Para Turismo, exige ainda
+   * o Perfil Turismo ativo e elegivel (formacao, idiomas e avaliacao minima do painel).
+   */
+  private async vehicleMatches(driverId: string, categoryId: string): Promise<boolean> {
+    const m = this.tripsRepository.manager;
+    const v = await m.query(`SELECT "categoryId"::text AS c FROM vehicles WHERE "driverId" = $1 AND status = 'approved' LIMIT 1`, [driverId]);
+    if (!v[0] || v[0].c !== categoryId) return false;
+    if (categoryId !== 'ango_tour') return true;
+    const t = await m.query(
+      `SELECT t.languages, t."trainingCompleted", t.active, d.rating FROM driver_tourism t JOIN drivers d ON d.id = t."driverId" WHERE t."driverId" = $1`,
+      [driverId],
+    );
+    if (!t[0] || !t[0].active || !t[0].trainingCompleted) return false;
+    const langs = String(t[0].languages || '').split(',').filter(Boolean).length;
+    return langs >= getParam('minTourismLanguages') && Number(t[0].rating) >= getParam('minTourismRating');
   }
 
   /** Payload enviado ao motorista via socket - nunca inclui o boardingCode. */
@@ -336,8 +354,8 @@ export class TripsService implements OnModuleInit {
     if (this.sweeping) return;
     this.sweeping = true;
     const ACTIVATE_MIN = 15; // procura motorista a partir de 15 min antes da hora
-    const GRACE_MIN = 10; // tolerancia depois da hora marcada
-    const PENALTY_DAYS = 7; // duracao da penalizacao
+    const GRACE_MIN = getParam('reservationGraceMin'); // tolerancia depois da hora marcada
+    const PENALTY_DAYS = getParam('penaltyDays'); // duracao da penalizacao
     try {
       const m = this.tripsRepository.manager;
 
@@ -554,7 +572,10 @@ export class TripsService implements OnModuleInit {
 
 ﻿  /** Comissao desta corrida segundo o plano do motorista (economy | pro | subscription). */
   private async commissionFor(driverId: string, priceKz: number): Promise<number> {
-    const rows = await this.tripsRepository.query(`SELECT "commissionPlan" FROM drivers WHERE id = $1`, [driverId]);
+    const rows = await this.tripsRepository.query(
+      `SELECT CASE WHEN d."commissionPlan" = 'subscription' AND NOT EXISTS (SELECT 1 FROM driver_subscriptions s WHERE s."driverId" = d.id AND s."periodEnd" > now()) THEN 'economy' ELSE d."commissionPlan" END AS "commissionPlan" FROM drivers d WHERE d.id = $1`,
+      [driverId],
+    );
     return commissionKzFor(priceKz, rows[0]?.commissionPlan);
   }
 
@@ -648,13 +669,13 @@ export class TripsService implements OnModuleInit {
     const penalized = await this.penalizedDriverIds();
     const nextPool = rows.entities
       .map((driver, i) => ({ driver, distanceKm: Number(rows.raw[i].dist) / 1000 }))
-      .filter((c) => c.distanceKm <= MAX_MATCH_RADIUS_KM && !declined.has(c.driver.id))
+      .filter((c) => c.distanceKm <= getParam('matchRadiusKm') && !declined.has(c.driver.id))
       .sort((a, b) => {
         const score = (c: { driver: Driver }) => (penalized.has(c.driver.id) ? -3 : 0) + (trip.womenMode && c.driver.gender === 'female' ? 4 : 0);
         return score(b) - score(a) || a.distanceKm - b.distanceKm;
       });
 
-    const next = (await this.filterOperational(nextPool, this.driverCommissionKz(trip.priceKz)))[0];
+    const next = (await this.filterOperational(nextPool, this.driverCommissionKz(trip.priceKz), trip.categoryId))[0];
 
     if (!next) {
       (trip as any).driver = null;
@@ -687,9 +708,9 @@ export class TripsService implements OnModuleInit {
     }
     if (typeof code !== 'string' || !trip.boardingCode || trip.boardingCode !== code) {
       state.failures += 1;
-      if (state.failures >= MAX_BOARDING_ATTEMPTS) {
+      if (state.failures >= getParam('boardingMaxAttempts')) {
         state.failures = 0;
-        state.lockedUntil = now + BOARDING_LOCK_MS;
+        state.lockedUntil = now + getParam('boardingLockMinutes') * 60 * 1000;
       }
       this.boardingAttempts.set(trip.id, state);
       throw new BadRequestException('Codigo de embarque incorreto.');
