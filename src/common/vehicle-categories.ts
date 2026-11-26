@@ -39,6 +39,10 @@ export const CATEGORY_PRICING: Record<VehicleCategoryId, CategoryPricing> = {
   [VehicleCategoryId.ANGO_TOUR]: cat(VehicleCategoryId.ANGO_TOUR, 'Turismo', 1000, 300, 25, 1700, 20, 8, 4),
   [VehicleCategoryId.ANGO_MOTO]: cat(VehicleCategoryId.ANGO_MOTO, 'Moto', 250, 100, 8, 400, 28, 3, 1),
   [VehicleCategoryId.ANGO_ACESSIVEL]: cat(VehicleCategoryId.ANGO_ACESSIVEL, 'Acessivel', 700, 220, 18, 1100, 20, 8, 4),
+  // Categorias novas: tarifas PROVISORIAS (iguais a AngoTaxi, Conforto e Executivo). Edita-as no painel, em Configuracoes.
+  [VehicleCategoryId.ANGO_CAVALO]: cat(VehicleCategoryId.ANGO_CAVALO, 'Cavalo', 500, 180, 15, 800, 22, 3, 4),
+  [VehicleCategoryId.ANGO_BRUXA]: cat(VehicleCategoryId.ANGO_BRUXA, 'Bruxa', 700, 230, 20, 1100, 22, 4, 4),
+  [VehicleCategoryId.ANGO_TAPETE]: cat(VehicleCategoryId.ANGO_TAPETE, 'Tapete Magico', 1000, 320, 28, 1600, 24, 6, 4),
 };
 
 export interface PriceBreakdown {

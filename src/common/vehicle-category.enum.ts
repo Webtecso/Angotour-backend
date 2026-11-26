@@ -14,4 +14,7 @@ export enum VehicleCategoryId {
   ANGO_TOUR = 'ango_tour',
   ANGO_MOTO = 'ango_moto',
   ANGO_ACESSIVEL = 'ango_acessivel',
+  ANGO_CAVALO = 'ango_cavalo',
+  ANGO_BRUXA = 'ango_bruxa',
+  ANGO_TAPETE = 'ango_tapete',
 }

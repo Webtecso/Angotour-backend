@@ -1,5 +1,17 @@
 ﻿import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { getParam } from '../../common/platform-params';
+
+/** Nivel Elite: calculado pelas viagens concluidas e pela avaliacao; limiares editaveis no painel (Parametros). */
+function eliteTier(trips: number, rating: number) {
+  const sT = getParam('eliteSilverTrips');
+  const sR = getParam('eliteSilverRating');
+  const gT = getParam('eliteGoldTrips');
+  const gR = getParam('eliteGoldRating');
+  if (trips >= gT && rating >= gR) return { id: 'gold', label: 'Ouro', nextLabel: null, nextTripsNeeded: null, nextRatingNeeded: null };
+  if (trips >= sT && rating >= sR) return { id: 'silver', label: 'Prata', nextLabel: 'Ouro', nextTripsNeeded: Math.max(0, gT - trips), nextRatingNeeded: gR };
+  return { id: 'bronze', label: 'Bronze', nextLabel: 'Prata', nextTripsNeeded: Math.max(0, sT - trips), nextRatingNeeded: sR };
+}
 
 @Injectable()
 export class DriverProfileService {
@@ -28,6 +40,7 @@ export class DriverProfileService {
       memberSince: r.createdAt,
       tripsCompleted: Number(stats[0]?.completed ?? 0),
       tripsCancelled: Number(stats[0]?.cancelled ?? 0),
+      tier: eliteTier(Number(stats[0]?.completed ?? 0), Number(r.rating ?? 0)),
     };
   }
 

@@ -35,6 +35,8 @@ export interface TripAssignedPayload {
   paymentMethod: string;
   passengerCoordinates: { latitude: number; longitude: number };
   destinationCoordinates: { latitude: number; longitude: number };
+  /** Paragens intermedias pedidas pelo passageiro (por ordem). */
+  stopLabels?: string[];
 }
 
 const STATUS_PUSH: Record<string, { title: string; body: string }> = {

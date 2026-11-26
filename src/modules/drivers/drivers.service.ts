@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Driver, DriverStatus } from './entities/driver.entity';
-import { Coordinates, toGeoPoint } from '../../common/geo.util';
+import { Coordinates } from '../../common/geo.util';
 
 @Injectable()
 export class DriversService {
@@ -21,7 +21,7 @@ export class DriversService {
   }
 
   async updateLocation(driverId: string, coords: Coordinates): Promise<void> {
-    await this.driversRepository.update(driverId, { currentLocation: toGeoPoint(coords) });
+    await this.driversRepository.update(driverId, { currentLocation: { type: 'Point', coordinates: [coords.longitude, coords.latitude] } as any });
   }
 
   async setPushToken(driverId: string, pushToken: string): Promise<void> {

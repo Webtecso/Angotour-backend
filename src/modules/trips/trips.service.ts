@@ -76,10 +76,15 @@ export class TripsService implements OnModuleInit {
   }
 
   async create(passengerId: string, dto: CreateTripDto): Promise<Trip> {
-    const distanceKm = haversineDistanceKm(
-      { latitude: dto.origin.latitude, longitude: dto.origin.longitude },
-      { latitude: dto.destination.latitude, longitude: dto.destination.longitude },
-    );
+    // Distancia total: origem -> paragens (por ordem) -> destino.
+    const route = [dto.origin, ...(dto.stops ?? []), dto.destination];
+    let distanceKm = 0;
+    for (let i = 1; i < route.length; i++) {
+      distanceKm += haversineDistanceKm(
+        { latitude: route[i - 1].latitude, longitude: route[i - 1].longitude },
+        { latitude: route[i].latitude, longitude: route[i].longitude },
+      );
+    }
     const pricing = CATEGORY_PRICING[dto.categoryId];
     const boardingCode = Math.floor(1000 + Math.random() * 9000).toString();
 
@@ -104,6 +109,7 @@ export class TripsService implements OnModuleInit {
       comfortPreferences: dto.comfortPreferences,
       splitCount: dto.splitCount && dto.splitCount > 1 ? dto.splitCount : undefined,
       airportPickup: dto.airportPickup,
+      stops: dto.stops as any,
       womenMode: dto.womenMode ?? false,
       zoneIncentiveKz: zoneIncentiveForPoint(dto.destination.latitude, dto.destination.longitude),
     });
@@ -288,6 +294,7 @@ export class TripsService implements OnModuleInit {
       zoneIncentiveKz: trip.zoneIncentiveKz ?? 0,
       paymentMethod: trip.paymentMethodType,
       passengerCoordinates: { latitude: trip.origin.latitude, longitude: trip.origin.longitude },
+      stopLabels: (trip.stops ?? []).map((s) => s.label || s.address),
       destinationCoordinates: (() => { const z = findZone(trip.destination.latitude, trip.destination.longitude); return { latitude: z.centerLat, longitude: z.centerLng }; })(),
     };
   }
@@ -626,7 +633,7 @@ export class TripsService implements OnModuleInit {
       [trip.origin.longitude, trip.origin.latitude, driverId],
     );
     const km = rows[0] ? Number(rows[0].km) : null;
-    return { trip: this.toDriverView(trip, km) };
+    return { trip: { ...this.toDriverView(trip, km), stopLabels: (trip.stops ?? []).map((s) => s.label || s.address) } };
   }
 
   async driverAccept(tripId: string, driverId: string): Promise<{ ok: boolean; status: TripStatus }> {

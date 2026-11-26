@@ -4,6 +4,7 @@ const KEYS = [
   'minOperatingBalanceKz', 'fuelCostPerKmKz', 'proRatePercent', 'matchRadiusKm',
   'boardingMaxAttempts', 'boardingLockMinutes', 'scheduleAssignWindowMin', 'reservationGraceMin',
   'penaltyDays', 'dailyGoalKz', 'minTourismRating', 'minTourismLanguages',
+  'eliteSilverTrips', 'eliteSilverRating', 'eliteGoldTrips', 'eliteGoldRating',
 ] as const;
 export type ParamKey = (typeof KEYS)[number];
 
@@ -21,6 +22,10 @@ export const PARAM_SPECS: ParamSpec[] = [
   { key: 'dailyGoalKz', label: 'Meta diaria do motorista', unit: 'Kz', min: 0, max: 10000000, def: 20000 },
   { key: 'minTourismRating', label: 'Avaliacao minima para o perfil turistico', unit: 'estrelas', min: 0, max: 5, def: 4.7 },
   { key: 'minTourismLanguages', label: 'Idiomas minimos para o perfil turistico', unit: 'idiomas', min: 0, max: 10, def: 2 },
+  { key: 'eliteSilverTrips', label: 'Elite Prata: viagens concluidas minimas', unit: 'viagens', min: 1, max: 100000, def: 50 },
+  { key: 'eliteSilverRating', label: 'Elite Prata: avaliacao minima', unit: 'estrelas', min: 0, max: 5, def: 4.7 },
+  { key: 'eliteGoldTrips', label: 'Elite Ouro: viagens concluidas minimas', unit: 'viagens', min: 1, max: 100000, def: 200 },
+  { key: 'eliteGoldRating', label: 'Elite Ouro: avaliacao minima', unit: 'estrelas', min: 0, max: 5, def: 4.85 },
 ];
 
 const cache = new Map<string, number>();

@@ -18,6 +18,7 @@ import { AdminOpsModule } from './modules/admin-ops/admin-ops.module';
 import { PlatformParamsModule } from './modules/platform-params/platform-params.module';
 import { DestinationsModule } from './modules/destinations/destinations.module';
 import { AdminTourismModule } from './modules/admin-tourism/admin-tourism.module';
+import { TripShareModule } from './modules/trip-share/trip-share.module';
 import { DriverProfileModule } from './modules/driver-profile/driver-profile.module';
 import { IdentityDocumentsModule } from './modules/identity-documents/identity-documents.module';
 import { ChatModule } from './modules/chat/chat.module';
@@ -55,6 +56,7 @@ import { DriverSubscriptionModule } from './modules/driver-subscription/driver-s
     PlatformParamsModule,
     DestinationsModule,
     AdminTourismModule,
+    TripShareModule,
     DriverProfileModule,
     IdentityDocumentsModule,
     ChatModule,

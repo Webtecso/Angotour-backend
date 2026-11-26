@@ -1,5 +1,5 @@
 ﻿import { Type } from 'class-transformer';
-import { IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNumber, IsObject, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { VehicleCategoryId } from '../../vehicles/entities/vehicle.entity';
 
 class TripPointDto {
@@ -58,6 +58,13 @@ export class CreateTripDto {
   @IsOptional()
   @IsObject()
   airportPickup?: { terminal: string; pickupPoint: string };
+
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(3)
+  @ValidateNested({ each: true })
+  @Type(() => TripPointDto)
+  stops?: TripPointDto[];
 
   @IsOptional()
   @IsBoolean()

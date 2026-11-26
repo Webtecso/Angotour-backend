@@ -93,6 +93,10 @@ export class Trip {
   @Column({ type: 'jsonb', nullable: true })
   airportPickup?: { terminal: string; pickupPoint: string };
 
+  // Paragens intermedias (ate 3), por ordem. O preco conta o percurso origem -> paragens -> destino.
+  @Column({ type: 'jsonb', nullable: true })
+  stops?: TripPoint[];
+
   @Column({ type: 'boolean', default: false })
   womenMode: boolean;
 
